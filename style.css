@@ -109,3 +109,13 @@ dialog p { margin: 0 0 6px; color: var(--muted); }
   .views { top: auto; bottom: 12px; }
   .banner { bottom: 52px; min-width: 220px; }
 }
+
+/* gesture help */
+.howto { background: rgba(47,211,208,.06); margin: 8px -14px 0; padding: 12px 14px !important; border: 1px solid rgba(47,211,208,.35) !important; border-radius: 8px; }
+.howto h3 { color: var(--cyan) !important; }
+.gestures { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.gestures li { display: grid; grid-template-columns: 118px 1fr; gap: 8px; font-size: 12.5px; align-items: baseline; }
+.gestures .g { font-weight: 700; color: var(--yellow); }
+.gestures .g.dim, .cam-legend .dim { color: var(--muted); }
+.cam-legend { list-style: none; margin: 6px 2px 2px; padding: 0; width: 220px; font-size: 11px; line-height: 1.45; color: #dfe7ea; }
+.cam-legend b { color: var(--yellow); margin-right: 4px; }

@@ -458,6 +458,11 @@ renderer.setAnimationLoop((time, frame) => {
 
   // 3) Hareket: elle/klavyeyle yürüme. Rahat anlarda (meditasyon zirveleri) yürüme yavaşlar.
   const kb = presenting ? { forward: false, turn: 0 } : keyboardCommand();
+  // Elle hareket başlarsa ve masaüstünde EYE dışındaysak, otomatik olarak EYE görünümüne geç.
+  if (!presenting && viewMode !== 'eye' && mode === ViewMode.HUMAN && (g.forward || g.turn)) {
+    setView('eye');
+    showMessage('Switched to EYE view to walk with your hands.');
+  }
   const canWalk = headOk && (presenting || viewMode === 'eye');
   const cmd = canWalk ? { forward: g.forward || kb.forward, turn: g.turn || kb.turn } : { forward: false, turn: 0 };
   const slowHere = world.speedFactorAt(headWorld);
