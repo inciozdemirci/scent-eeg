@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scent EEG Tunnel · WebXR (Quest 3)</title>
+  <link rel="stylesheet" href="./css/style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+        "@mediapipe/tasks-vision": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <span class="tag">EXPERIMENTAL WORKSHOP · SCENT → SIGNAL → SPACE</span>
+    <span class="tag dim">Student_A · EEG scent experiment · 4:44</span>
+    <a class="link" href="./report.html" target="_blank" rel="noopener">Data report ↗</a>
+  </header>
+
+  <main class="layout">
+    <!-- SOL: 3B sahne -->
+    <section id="viewport">
+      <div id="app"></div>
+
+      <div class="views" role="group" aria-label="View">
+        <button data-view="eye" class="on">EYE</button>
+        <button data-view="persp">PERSPECTIVE</button>
+        <button data-view="plan">PLAN</button>
+        <button data-view="section">SECTION</button>
+      </div>
+
+      <div class="controls">
+        <div class="controls-head"><b>SCENT EEG · WEBXR</b><span id="scale-chip">HUMAN 1:1</span></div>
+        <div class="row">
+          <button id="btn-vr" class="primary">Enter VR</button>
+          <button id="btn-reset">Reset</button>
+        </div>
+        <div class="row">
+          <button id="btn-cam-start">Start Camera</button>
+          <button id="btn-cam-stop">Stop Camera</button>
+        </div>
+        <div class="row">
+          <button id="btn-view">Human 1:1 → Model 1:70</button>
+        </div>
+        <p class="small">Desktop: W/↑ forward · A/D, ←/→ turn · drag: look · Space: play · Webcam: thumb + index = forward, + pinky = right, + ring = left</p>
+        <div id="vr-note" class="small warn"></div>
+      </div>
+
+      <div id="banner" class="banner"><span id="banner-sub">SCENT EEG · HUMAN 1:1</span><b id="banner-main">READY</b></div>
+      <div id="moment" aria-live="polite"></div>
+      <div id="msg" hidden></div>
+
+      <div id="cam-box" class="cam" hidden>
+        <div class="cam-wrap">
+          <video id="cam-video" playsinline muted></video>
+          <canvas id="cam-overlay"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- SAĞ: veri paneli -->
+    <aside class="panel">
+      <section>
+        <h3>TIME · RECORDING</h3>
+        <div class="row time-row">
+          <button id="btn-play" aria-label="Play">▶</button>
+          <input id="scrub" type="range" min="0" max="284" step="0.5" value="0" aria-label="Recording time">
+          <span id="time-label" class="mono">0:00</span>
+        </div>
+        <div class="row speeds" role="group" aria-label="Speed">
+          <button data-speed="1" class="on">1×</button>
+          <button data-speed="2">2×</button>
+          <button data-speed="5">5×</button>
+          <button data-speed="10">10×</button>
+        </div>
+        <p class="small">During playback the camera moves through the tunnel with the recording. When you walk yourself, the timeline jumps to where you are.</p>
+      </section>
+
+      <section>
+        <h3>DATA · 3 S AVERAGE</h3>
+        <canvas id="chart" height="150" aria-label="Meditation and attention chart"></canvas>
+        <div class="legend"><span><i class="sw med"></i>Meditation → openness</span><span><i class="sw att"></i>Attention → crystal</span><span><i class="sw thr"></i>60 threshold</span></div>
+      </section>
+
+      <section>
+        <h3>NOW</h3>
+        <div class="values">
+          <div><span>Scent</span><b id="v-seg">—</b></div>
+          <div><span>Second</span><b id="v-sec">—</b></div>
+          <div><span>Meditation</span><b id="v-med">—</b></div>
+          <div><span>Attention</span><b id="v-att">—</b></div>
+          <div><span>Width</span><b id="v-width">—</b></div>
+          <div><span>Roof</span><b id="v-roof">—</b></div>
+          <div class="wide"><span>State</span><b id="v-state">—</b><i class="meter"><i id="v-meter"></i></i></div>
+        </div>
+      </section>
+
+      <section>
+        <h3>RESPONSE TEST · INPUT → SPACE</h3>
+        <div class="row wrap">
+          <button data-jump="tight">Tightest moment</button>
+          <button data-jump="calm">Calmest moment</button>
+          <button data-jump="peak">Attention peak</button>
+        </div>
+        <div class="row wrap scents" id="scent-buttons"></div>
+      </section>
+
+      <details class="debug" open>
+        <summary>TECHNICAL STATUS</summary>
+        <dl>
+          <dt>XR session</dt><dd data-dbg="xr">—</dd>
+          <dt>Hand tracking</dt><dd data-dbg="hands">—</dd>
+          <dt>Active hand</dt><dd data-dbg="hand">—</dd>
+          <dt>Active pinch</dt><dd data-dbg="pinch">—</dd>
+          <dt>Pinch ratios</dt><dd data-dbg="ratios" class="small">—</dd>
+          <dt>Forward speed</dt><dd data-dbg="speed">—</dd>
+          <dt>Rotation</dt><dd data-dbg="rot">—</dd>
+          <dt>Scale</dt><dd data-dbg="scale">—</dd>
+          <dt>Eye height</dt><dd data-dbg="eye" class="small">—</dd>
+          <dt>Your moment</dt><dd data-dbg="room" class="small">—</dd>
+          <dt>Space</dt><dd data-dbg="space" class="small">—</dd>
+          <dt>FPS</dt><dd data-dbg="fps">—</dd>
+        </dl>
+      </details>
+    </aside>
+  </main>
+
+  <dialog id="cam-consent">
+    <h3>Camera permission</h3>
+    <p>The webcam will be used to detect hand gestures on desktop. The video is processed only in this browser; it is never sent or saved anywhere.</p>
+    <div class="row end">
+      <button id="cam-cancel">Cancel</button>
+      <button id="cam-accept" class="primary">Open camera</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="./js/main.js"></script>
+  <noscript>This experience requires JavaScript.</noscript>
+</body>
+</html>

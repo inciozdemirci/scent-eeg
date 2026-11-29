@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Koku Testi – EEG Sonuçları (Student_A)</title>
+<style>
+  :root{
+    --bg:#faf9f6; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6a66; --line:#e6e3dc;
+    --att:#d0582c; --med:#2b7a8c; --calm:#8a8a85; --aro:#b89a3e;
+    --band1:#f3f0ea; --band2:#ffffff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;line-height:1.55}
+  .wrap{max-width:1000px;margin:0 auto;padding:40px 24px 64px}
+  header .kicker{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+  h1{font-size:32px;margin:6px 0 8px;font-weight:650;letter-spacing:-.01em}
+  .sub{color:var(--muted);margin:0 0 28px;max-width:720px}
+  h2{font-size:19px;margin:0 0 4px;font-weight:620}
+  .note{color:var(--muted);font-size:14px;margin:0 0 16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:22px}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:22px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .kpi .l{font-size:12px;color:var(--muted)}
+  .kpi .v{font-size:26px;font-weight:650;margin-top:2px}
+  .kpi .d{font-size:12px;color:var(--muted)}
+  .legend{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;margin-bottom:8px}
+  .legend label{display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none}
+  .sw{width:14px;height:3px;border-radius:2px;display:inline-block}
+  svg text{font-family:inherit}
+  .tip{position:fixed;pointer-events:none;background:#1d1d1b;color:#fff;font-size:12px;
+    padding:8px 10px;border-radius:8px;opacity:0;transition:opacity .1s;white-space:nowrap;z-index:9}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+  td.num{font-variant-numeric:tabular-nums}
+  .bar{height:8px;border-radius:4px;display:inline-block;vertical-align:middle;margin-right:6px}
+  .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:20px;background:#f1eee7;margin:2px 4px 2px 0}
+  .tag.hi{background:#fbe6dc;color:#9b3b16}
+  .tag.calm{background:#dcecef;color:#1e5866}
+  .tag.lo{background:#ece9e4;color:#55534e}
+  .find{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .find div{border-left:3px solid var(--line);padding:4px 0 4px 12px}
+  .find b{display:block;font-size:15px;margin-bottom:2px}
+  .find p{margin:0;font-size:14px;color:var(--muted)}
+  ul{padding-left:20px;margin:6px 0}
+  li{margin:4px 0;font-size:14px}
+  .gloss{display:grid;grid-template-columns:repeat(2,1fr);gap:8px 24px;font-size:14px}
+  .gloss b{display:block}
+  footer{color:var(--muted);font-size:12px;margin-top:28px}
+  @media (max-width:760px){.kpis{grid-template-columns:repeat(2,1fr)}.find,.gloss{grid-template-columns:1fr}h1{font-size:26px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">EEG · Koku deneyi · 16 Kasım 2026</div>
+    <h1>Koku Testi – EEG Sonuçları</h1>
+    <p class="sub">Katılımcı: <b>Student_A</b>. EEG başlığı takılıyken art arda 7 farklı koku koklatıldı. Her koku, kronometredeki bir tura karşılık geliyor. Bu rapor, beyin sinyallerinden hesaplanan dikkat ve rahatlık değerlerinin kokulara göre nasıl değiştiğini gösteriyor.</p>
+  </header>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="card">
+    <h2>Kayıt boyunca değişim</h2>
+    <p class="note">5 saniyelik hareketli ortalama. Gri ve beyaz bantlar kokuları gösteriyor. Değerlerin üzerine gelerek okuyabilir, açıklamalara tıklayarak çizgileri açıp kapatabilirsin.</p>
+    <div class="legend" id="legend"></div>
+    <div id="line"></div>
+  </div>
+
+  <div class="card">
+    <h2>Koku başına ortalama</h2>
+    <p class="note">Her koku süresince ortalama dikkat ve meditasyon (geçersiz saniyeler hariç).</p>
+    <div class="legend">
+      <span><span class="sw" style="background:var(--att);height:10px"></span> Dikkat</span>
+      <span><span class="sw" style="background:var(--med);height:10px"></span> Meditasyon</span>
+    </div>
+    <div id="bars"></div>
+  </div>
+
+  <div class="card">
+    <h2>Öne çıkanlar</h2>
+    <div class="find">
+      <div style="border-color:var(--att)"><b>En çok ilgi çeken: Koku 6 ve 1</b><p>Koku 6 kaydın en güçlü dikkat zirvesini yarattı (222. sn, 83). Koku 1'in ortalaması en yüksek ama ilk koku olduğundan "deney başladı" etkisi de olabilir.</p></div>
+      <div style="border-color:var(--med)"><b>En rahatlatıcı: Koku 4 ve 3</b><p>En yüksek ortalama meditasyon Koku 4'te. Tek en rahat an ise Koku 3 sırasında (120. sn, 79).</p></div>
+      <div style="border-color:#aaa"><b>En ilgisiz / itici: Koku 5</b><p>Hem dikkat hem meditasyon en düşük. Dikkat bu koku boyunca hiç 53'ü geçmedi.</p></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Ayrıntılı tablo</h2>
+    <p class="note">Zamanlar kronometre turlarından hesaplandı. Kronometre ile EEG kaydının aynı anda başlatıldığı varsayıldı (toplamlar 284 sn ve 287 sn).</p>
+    <table id="tbl"></table>
+  </div>
+
+  <div class="card">
+    <h2>Nasıl okunmalı?</h2>
+    <div class="gloss">
+      <div><b style="color:var(--att)">Dikkat</b> Odaklanma (0–100). 60 üstü odaklı, 40 altı dağınık.</div>
+      <div><b style="color:var(--med)">Meditasyon</b> Zihinsel rahatlık (0–100). 60 üstü rahat.</div>
+      <div><b style="color:var(--calm)">Sakinlik</b> Uyarılmışlığın neredeyse tam tersi (korelasyon −0,95).</div>
+      <div><b style="color:var(--aro)">Uyarılmışlık</b> Uyanıklık ya da heyecan düzeyi.</div>
+    </div>
+    <ul style="margin-top:14px">
+      <li>Sakinlik ve uyarılmışlık kokular arasında neredeyse hiç değişmedi (44–46). Bu yüzden karşılaştırma için dikkat ve meditasyon daha anlamlı.</li>
+      <li>Kokular arasında ara verilmediği için her turun ilk birkaç saniyesinde önceki kokunun etkisi sürebilir. Bu yüzden tur içindeki zirveler, ortalamalardan daha güvenilir.</li>
+      <li>Koku 1 yaklaşık 60 sn sürdü, diğerleri 32–45 sn arasında.</li>
+      <li>Sinyal kalitesi kayıt boyunca iyiydi. 287 saniyenin yalnızca <span id="inv"></span> saniyesi geçersiz.</li>
+      <li>Bu değerler tüketici EEG cihazının kendi algoritmasıyla üretilen tahminler. Tek kişiden, tek kayıttan elde edildikleri için kesin sonuç değil, <b>yön gösterici</b> olarak okunmalı.</li>
+    </ul>
+  </div>
+
+  <footer>Kaynak: Student_A_nci_2026-11-16_12-56-22_1.csv ve kronometre tur süreleri.</footer>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+const D = {"t": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0, 25.0, 26.0, 27.0, 28.0, 29.0, 30.0, 31.0, 32.0, 33.0, 34.0, 35.0, 36.0, 37.0, 38.0, 39.0, 40.0, 41.0, 42.0, 43.0, 44.0, 45.0, 46.0, 47.0, 48.0, 49.0, 50.0, 51.0, 52.0, 53.0, 54.0, 55.0, 56.0, 57.0, 58.0, 59.0, 60.0, 61.0, 62.0, 63.0, 64.0, 65.0, 66.0, 67.0, 68.0, 69.0, 70.0, 71.0, 72.0, 73.0, 74.0, 75.0, 76.0, 77.0, 78.0, 79.0, 80.0, 81.0, 82.0, 83.0, 84.0, 85.0, 86.0, 87.0, 88.0, 89.0, 90.0, 91.0, 92.0, 93.0, 94.0, 95.0, 96.0, 97.0, 98.0, 99.0, 100.0, 101.0, 102.0, 103.0, 104.0, 105.0, 106.0, 107.0, 108.0, 109.0, 110.0, 111.0, 112.0, 113.0, 114.0, 115.0, 116.0, 117.0, 118.0, 119.0, 120.0, 121.0, 122.0, 123.0, 124.0, 125.0, 126.0, 127.0, 128.0, 129.0, 130.0, 131.0, 132.0, 133.0, 134.0, 135.0, 136.0, 137.0, 138.0, 139.0, 140.0, 141.0, 142.0, 143.0, 144.0, 145.0, 146.0, 147.0, 148.0, 149.0, 150.0, 151.0, 152.0, 153.0, 154.0, 155.0, 156.0, 157.0, 158.0, 159.0, 160.0, 161.0, 162.0, 163.0, 164.0, 165.0, 166.0, 167.0, 168.0, 169.0, 170.0, 171.0, 172.0, 173.0, 174.0, 175.0, 176.0, 177.0, 178.0, 179.0, 180.0, 181.0, 182.0, 183.0, 184.0, 185.0, 186.0, 187.0, 188.0, 189.0, 190.0, 191.0, 192.0, 193.0, 194.0, 195.0, 196.0, 197.0, 198.0, 199.0, 200.0, 201.0, 202.0, 203.0, 204.0, 205.0, 206.0, 207.0, 208.0, 209.0, 210.0, 211.0, 212.0, 213.0, 214.0, 215.0, 216.0, 217.0, 218.0, 219.0, 220.0, 221.0, 222.0, 223.0, 224.0, 225.0, 226.0, 227.0, 228.0, 229.0, 230.0, 231.0, 232.0, 233.0, 234.0, 235.0, 236.0, 237.0, 238.0, 239.0, 240.0, 241.0, 242.0, 243.0, 244.0, 245.0, 246.0, 247.0, 248.0, 249.0, 250.0, 251.0, 252.0, 253.0, 254.0, 255.0, 256.0, 257.0, 258.0, 259.0, 260.0, 261.0, 262.0, 263.0, 264.0, 265.0, 266.0, 267.0, 268.0, 269.0, 270.0, 271.0, 272.0, 273.0, 274.0, 275.0, 276.0, 277.0, 278.0, 279.0, 280.0, 281.0, 282.0, 283.0, 284.0, 285.0, 286.0], "s": {"attention": [54.8, 57.1, 57.3, 56.7, 52.7, 45.2, 38.2, 35.6, 35.5, 37.1, 37.6, 34.5, 26.6, 18.3, 11.9, 10.1, 13.3, 21.0, 32.3, 44.1, 55.2, 62.1, 61.9, 56.2, 48.8, 41.8, 37.2, 38.4, 41.8, 46.1, 50.5, 53.8, 54.9, 54.6, 52.8, 49.4, 45.7, 42.4, 40.0, 38.7, 38.4, 39.7, 42.5, 45.9, 49.6, 53.3, 55.1, 54.6, 52.3, 48.2, 45.5, 45.7, 48.3, 52.5, 56.8, 58.9, 59.5, 59.2, 59.0, 58.4, 55.7, 51.7, 46.5, 39.7, 34.7, 33.2, 32.7, 33.5, 36.4, 38.2, 38.8, 39.1, 38.9, 37.9, 36.5, 35.5, 35.3, 35.2, 36.2, 37.9, 38.1, 37.5, 37.7, 39.5, 43.4, 49.0, 55.3, 59.8, 59.4, 56.8, 52.7, 47.4, 43.1, 39.9, 36.0, 30.8, 25.4, 20.5, 17.2, 17.2, 20.2, 24.2, 27.1, 26.5, 22.5, 17.3, 12.1, 9.6, 12.6, 18.7, 26.0, 33.8, 37.5, 38.0, 37.1, 34.1, 30.2, 27.8, 25.2, 22.4, 20.4, 20.3, 24.0, 30.4, 39.7, 50.6, 58.6, 62.3, 62.7, 60.1, 55.9, 51.7, 47.7, 42.9, 37.4, 33.4, 32.0, 32.0, 33.3, 34.3, 33.0, 29.4, 25.8, 24.4, 25.1, 29.3, 34.5, 36.9, 35.4, 31.6, 26.0, 22.1, 21.6, 23.0, 26.1, 28.8, 30.0, 31.3, 34.1, 37.5, 41.2, 43.7, 45.6, 46.7, 49.2, 53.6, 59.7, 63.6, 66.3, 66.9, 64.0, 58.0, 52.2, 44.7, 35.4, 27.4, 23.2, 21.9, 24.6, 28.6, 30.6, 28.8, 25.3, 21.5, 19.3, 19.7, 22.9, 26.1, 27.9, 27.9, 27.2, 26.7, 29.1, 34.1, 39.6, 41.8, 38.9, 32.0, 23.2, 16.2, 15.3, 21.0, 29.1, 37.3, 42.6, 43.0, 40.7, 37.3, 35.2, 34.2, 35.0, 36.3, 37.7, 39.6, 42.0, 44.9, 49.2, 54.5, 59.4, 66.2, 72.3, 75.2, 73.0, 65.1, 51.6, 37.5, 26.4, 19.7, 18.2, 21.4, 26.6, 31.7, 35.2, 36.7, 38.4, 40.1, 43.5, 48.3, 52.7, 53.1, 50.9, 46.1, 41.6, 39.2, 40.2, 41.7, 42.5, 41.6, 38.9, 35.6, 33.2, 31.9, 31.6, 32.5, 35.2, 38.5, 40.4, 41.1, 38.7, 31.8, 25.1, 21.4, 20.2, 23.6, 30.0, 34.8, 37.1, 38.9, 39.3, 40.1, 43.1, 47.7, 52.7, 58.7, 64.8, 68.1, 68.0, 64.4, 57.4, 48.1, 38.9, 31.1, 25.0, 22.5, 22.4, 21.7, 22.6], "meditation": [34.1, 36.1, 36.8, 38.6, 39.2, 40.4, 41.9, 45.0, 49.8, 53.4, 55.2, 55.9, 54.4, 51.5, 49.4, 47.9, 47.9, 49.4, 51.7, 54.1, 55.7, 55.6, 55.0, 54.2, 53.0, 51.9, 51.4, 50.5, 49.6, 49.9, 51.2, 52.9, 55.2, 57.0, 57.4, 56.5, 54.4, 52.0, 49.4, 48.0, 47.2, 46.4, 46.3, 47.6, 48.9, 51.1, 53.1, 53.1, 52.1, 51.2, 50.8, 51.9, 54.5, 57.5, 60.1, 62.3, 64.1, 65.3, 65.2, 63.1, 60.8, 58.8, 56.7, 55.1, 53.8, 49.7, 44.6, 40.4, 37.4, 37.1, 40.3, 44.6, 48.6, 52.2, 54.3, 53.9, 51.0, 45.6, 37.8, 29.6, 24.2, 23.8, 27.1, 34.4, 42.1, 46.7, 48.6, 48.8, 47.1, 45.9, 46.1, 46.8, 48.1, 49.1, 48.9, 47.5, 44.7, 42.1, 42.1, 44.4, 48.5, 53.7, 57.0, 57.0, 55.4, 52.6, 50.0, 49.2, 50.1, 50.7, 50.7, 49.2, 46.0, 42.8, 40.8, 42.3, 47.0, 54.7, 63.2, 69.9, 72.0, 69.9, 64.5, 58.7, 55.1, 54.0, 55.0, 57.3, 57.5, 55.4, 53.8, 52.9, 52.1, 52.7, 52.2, 50.1, 47.6, 45.3, 41.9, 40.2, 39.6, 40.7, 42.5, 46.5, 51.2, 55.3, 57.3, 57.7, 57.0, 55.7, 54.8, 55.4, 57.2, 59.6, 62.6, 64.8, 64.8, 64.3, 63.9, 63.0, 63.1, 63.9, 63.1, 61.7, 59.4, 56.6, 55.6, 56.3, 56.2, 56.6, 56.0, 52.8, 49.3, 46.1, 42.5, 39.8, 38.6, 38.5, 37.7, 37.3, 36.8, 36.1, 35.9, 38.2, 41.2, 44.9, 48.9, 52.2, 54.5, 56.5, 57.4, 57.3, 55.9, 53.0, 48.3, 41.9, 35.2, 29.5, 26.5, 27.0, 33.3, 42.2, 50.9, 58.1, 62.5, 62.1, 60.1, 58.1, 56.2, 54.2, 53.2, 51.3, 49.5, 49.4, 50.2, 50.6, 51.2, 51.2, 50.9, 51.0, 51.6, 51.8, 50.7, 47.7, 44.5, 41.6, 40.8, 43.0, 46.6, 50.2, 53.5, 55.1, 54.1, 52.4, 50.1, 48.4, 47.3, 46.7, 46.4, 46.3, 46.5, 47.6, 49.5, 51.4, 52.6, 53.4, 53.6, 53.6, 53.6, 53.2, 51.0, 48.4, 45.8, 43.0, 41.5, 41.4, 41.3, 41.0, 40.3, 40.2, 41.4, 44.0, 46.8, 49.8, 51.2, 51.7, 51.8, 53.3, 55.2, 57.7, 59.5, 58.7, 55.8, 53.1, 50.0, 47.7, 47.6, 47.3, 48.2, 50.6, 52.9, 56.0, 58.9, 60.1, 60.1, 60.4, 59.4], "calm": [40.1, 40.4, 40.9, 40.5, 41.6, 43.4, 43.6, 43.2, 43.5, 44.5, 45.0, 46.0, 47.5, 47.7, 46.8, 46.3, 46.0, 45.1, 44.2, 43.6, 42.7, 42.2, 43.1, 44.2, 44.3, 44.3, 44.0, 42.8, 41.8, 42.1, 43.1, 43.8, 44.5, 45.3, 45.6, 45.3, 45.0, 44.6, 44.3, 44.2, 43.7, 42.9, 43.0, 42.9, 42.5, 42.7, 43.5, 43.2, 43.5, 44.1, 43.5, 42.6, 42.9, 42.9, 43.2, 44.6, 45.7, 45.3, 44.2, 43.5, 44.5, 45.4, 45.5, 46.2, 45.8, 43.6, 42.2, 42.8, 42.8, 43.7, 45.1, 45.9, 45.5, 46.3, 46.4, 45.1, 43.6, 43.3, 42.6, 42.5, 43.0, 44.0, 44.0, 43.1, 42.4, 42.0, 42.0, 42.5, 43.7, 44.7, 45.4, 45.7, 46.1, 46.1, 46.0, 46.4, 46.7, 46.9, 47.3, 47.6, 47.5, 47.7, 47.6, 47.2, 47.5, 47.6, 47.4, 47.2, 46.3, 45.1, 44.5, 43.6, 42.9, 43.0, 44.0, 45.3, 46.6, 47.6, 48.9, 49.0, 48.4, 47.2, 45.1, 43.0, 42.4, 42.2, 42.8, 44.8, 45.7, 45.6, 46.1, 46.2, 45.5, 45.5, 45.4, 44.2, 43.3, 43.5, 44.3, 44.9, 45.7, 47.0, 47.5, 46.7, 46.0, 45.5, 44.8, 44.9, 45.7, 46.2, 46.1, 46.0, 46.7, 47.4, 47.7, 48.3, 48.8, 47.8, 46.4, 45.6, 45.4, 45.2, 44.2, 43.9, 43.3, 42.0, 41.4, 42.8, 42.3, 41.5, 41.3, 41.7, 41.3, 42.1, 44.1, 45.6, 45.1, 44.4, 43.7, 43.2, 43.4, 44.5, 45.7, 45.9, 46.2, 46.6, 46.4, 46.2, 47.0, 47.6, 47.8, 47.2, 45.7, 44.3, 43.5, 42.0, 42.2, 43.8, 44.6, 44.8, 46.2, 46.4, 45.7, 45.3, 45.2, 44.7, 44.3, 44.3, 44.3, 44.5, 44.4, 44.0, 44.3, 44.6, 43.7, 42.3, 41.0, 39.9, 39.7, 39.3, 39.7, 41.3, 42.9, 43.8, 45.3, 46.9, 47.7, 47.8, 47.4, 47.0, 46.1, 45.1, 44.2, 43.4, 42.0, 41.4, 40.7, 40.4, 40.8, 41.6, 41.6, 41.6, 42.0, 41.7, 41.7, 43.3, 45.5, 45.9, 46.2, 46.2, 45.1, 43.6, 43.4, 43.1, 41.7, 41.1, 42.6, 42.9, 43.0, 45.3, 46.5, 45.2, 44.6, 45.0, 44.1, 44.0, 44.6, 45.3, 45.2, 45.0, 44.1, 42.9, 41.2, 39.8, 38.7, 38.5, 38.9, 39.3, 41.3, 44.1, 45.3, 46.2, 48.1, 48.5, 46.7, 47.0, 46.9], "arousal": [57.4, 57.2, 56.9, 57.7, 56.9, 54.9, 54.4, 54.4, 53.3, 52.2, 52.0, 51.4, 50.2, 50.3, 51.4, 51.7, 51.5, 52.0, 52.7, 53.0, 53.8, 54.5, 53.8, 52.6, 52.5, 52.8, 53.0, 54.1, 55.1, 54.5, 53.4, 52.5, 51.9, 51.3, 51.3, 51.7, 52.2, 52.6, 52.9, 53.0, 53.5, 54.4, 54.3, 54.2, 54.5, 54.3, 53.4, 53.8, 53.8, 53.3, 53.5, 54.0, 53.6, 53.2, 52.6, 51.0, 50.0, 50.5, 51.7, 52.7, 51.8, 50.6, 50.7, 50.3, 50.8, 53.8, 55.8, 55.1, 54.7, 53.7, 52.0, 50.9, 51.1, 50.2, 50.2, 51.7, 53.7, 54.6, 56.0, 56.6, 55.9, 54.5, 54.0, 54.3, 54.5, 55.1, 55.3, 54.8, 53.8, 53.0, 52.2, 51.6, 51.2, 51.6, 52.0, 51.7, 51.9, 51.9, 50.7, 49.7, 49.5, 49.1, 49.1, 49.9, 49.9, 50.0, 50.3, 50.3, 50.8, 51.9, 52.6, 53.7, 54.8, 54.8, 53.7, 51.9, 49.9, 48.2, 46.4, 46.4, 47.4, 49.0, 51.5, 53.8, 54.0, 54.0, 53.6, 51.7, 51.1, 51.8, 51.0, 50.5, 51.4, 51.5, 51.3, 52.8, 53.9, 53.5, 52.9, 52.5, 51.8, 50.6, 50.2, 50.6, 51.0, 51.4, 52.2, 52.4, 51.6, 51.2, 51.5, 51.2, 49.8, 48.9, 48.5, 47.9, 47.6, 48.6, 49.9, 50.8, 50.7, 50.5, 51.7, 52.1, 52.8, 54.3, 55.1, 53.7, 54.4, 55.4, 55.9, 56.0, 56.7, 56.0, 54.3, 53.0, 53.1, 53.7, 54.7, 55.4, 55.2, 54.3, 53.0, 52.2, 51.3, 50.4, 50.3, 50.4, 49.2, 48.6, 48.4, 48.9, 50.5, 52.4, 53.9, 56.1, 56.8, 55.8, 54.8, 53.9, 51.5, 50.6, 50.6, 50.8, 51.2, 52.3, 52.9, 52.8, 53.0, 52.9, 53.0, 53.4, 53.1, 52.5, 53.2, 54.7, 56.0, 57.0, 57.1, 57.4, 57.1, 55.6, 54.6, 54.3, 53.1, 51.7, 50.8, 50.2, 50.2, 50.2, 50.6, 51.8, 53.0, 54.0, 55.3, 55.9, 56.7, 56.9, 56.7, 56.1, 56.4, 56.1, 55.3, 55.2, 54.9, 53.0, 50.6, 50.5, 50.5, 50.8, 52.4, 54.2, 54.5, 54.9, 56.0, 56.4, 55.2, 55.1, 54.9, 52.5, 51.0, 51.9, 52.2, 51.8, 52.9, 53.2, 52.4, 51.5, 51.5, 51.7, 52.5, 54.0, 55.9, 57.2, 58.2, 58.3, 57.8, 57.5, 55.3, 52.3, 51.2, 50.1, 48.0, 47.7, 49.8, 49.4, 49.5]}, "segs": [{"n": 1, "start": 0, "end": 60, "att": 45.4, "med": 51.7, "calm": 43.8, "aro": 53.2, "attmax": 72.5, "attmax_t": 22, "medmax": 68.8, "medmax_t": 58}, {"n": 2, "start": 60, "end": 98, "att": 40.2, "med": 44.6, "calm": 44.5, "aro": 52.9, "attmax": 65.0, "attmax_t": 88, "medmax": 58.6, "medmax_t": 63}, {"n": 3, "start": 98, "end": 136, "att": 32.5, "med": 53.5, "calm": 45.8, "aro": 51.1, "attmax": 70.8, "attmax_t": 127, "medmax": 79.4, "medmax_t": 120}, {"n": 4, "start": 136, "end": 173, "att": 38.1, "med": 55.1, "calm": 45.0, "aro": 51.7, "attmax": 75.4, "attmax_t": 168, "medmax": 67.9, "medmax_t": 156}, {"n": 5, "start": 173, "end": 207, "att": 29.5, "med": 44.4, "calm": 45.0, "aro": 52.6, "attmax": 52.1, "attmax_t": 195, "medmax": 65.8, "medmax_t": 204}, {"n": 6, "start": 207, "end": 252, "att": 42.3, "med": 50.4, "calm": 43.5, "aro": 53.7, "attmax": 83.2, "attmax_t": 222, "medmax": 57.5, "medmax_t": 231}, {"n": 7, "start": 252, "end": 284, "att": 38.6, "med": 49.8, "calm": 43.8, "aro": 53.3, "attmax": 70.8, "attmax_t": 277, "medmax": 63.4, "medmax_t": 283}], "b": [0.0, 60.18, 97.77, 135.71, 172.68, 207.04, 251.96, 284.03], "n": 287, "invalid": 7, "mean": {"attention": 39.0, "meditation": 50.2, "calm": 44.4, "arousal": 52.7}};
+const KEYS = [
+  {k:'attention', n:'Dikkat', c:'var(--att)', on:true},
+  {k:'meditation', n:'Meditasyon', c:'var(--med)', on:true},
+  {k:'calm', n:'Sakinlik', c:'var(--calm)', on:false},
+  {k:'arousal', n:'Uyarılmışlık', c:'var(--aro)', on:false},
+];
+const tip = document.getElementById('tip');
+const NS = 'http://www.w3.org/2000/svg';
+const el = (n, a={}, p) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
+const showTip = (ev, html) => { tip.innerHTML = html; tip.style.opacity = 1; tip.style.left = (ev.clientX + 14) + 'px'; tip.style.top = (ev.clientY + 14) + 'px'; };
+const hideTip = () => tip.style.opacity = 0;
+document.getElementById('inv').textContent = D.invalid;
+
+// KPIs
+const k = document.getElementById('kpis');
+[['Süre', '4:47', 'dk:sn, 7 koku'], ['Ort. dikkat', D.mean.attention, 'en yüksek 83 (Koku 6)'],
+ ['Ort. meditasyon', D.mean.meditation, 'en yüksek 79 (Koku 3)'], ['Sinyal kalitesi', 'İyi', D.invalid + ' sn geçersiz']]
+ .forEach(([l, v, d]) => k.insertAdjacentHTML('beforeend', `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="d">${d}</div></div>`));
+
+// Line chart
+function drawLine() {
+  const box = document.getElementById('line'); box.innerHTML = '';
+  const W = box.clientWidth || 900, H = 340, m = {l:36, r:12, t:26, b:34};
+  const svg = el('svg', {width: W, height: H, viewBox: `0 0 ${W} ${H}`}, box);
+  const tmax = D.t[D.t.length - 1];
+  const x = v => m.l + (W - m.l - m.r) * v / tmax, y = v => m.t + (H - m.t - m.b) * (1 - v / 100);
+  D.segs.forEach((s, i) => {
+    const x0 = x(D.b[i]), x1 = x(Math.min(D.b[i + 1], tmax));
+    el('rect', {x: x0, y: m.t, width: x1 - x0, height: H - m.t - m.b, fill: i % 2 ? 'var(--band2)' : 'var(--band1)'}, svg);
+    const tx = el('text', {x: (x0 + x1) / 2, y: m.t - 8, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--muted)'}, svg);
+    tx.textContent = 'Koku ' + s.n;
+  });
+  [0, 20, 40, 60, 80, 100].forEach(v => {
+    el('line', {x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: '#000', 'stroke-opacity': v === 60 ? .18 : .06, 'stroke-dasharray': v === 60 ? '4 4' : ''}, svg);
+    const t = el('text', {x: m.l - 6, y: y(v) + 4, 'text-anchor': 'end', 'font-size': 11, fill: 'var(--muted)'}, svg); t.textContent = v;
+  });
+  for (let s = 0; s <= tmax; s += 30) { const t = el('text', {x: x(s), y: H - 12, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--muted)'}, svg); t.textContent = s + ' sn'; }
+  KEYS.filter(K => K.on).forEach(K => {
+    const pts = D.s[K.k].map((v, i) => `${x(D.t[i]).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+    el('polyline', {points: pts, fill: 'none', stroke: K.c, 'stroke-width': 2, 'stroke-linejoin': 'round'}, svg);
+  });
+  const cur = el('line', {y1: m.t, y2: H - m.b, stroke: '#000', 'stroke-opacity': 0}, svg);
+  const hit = el('rect', {x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: 'transparent'}, svg);
+  hit.addEventListener('mousemove', ev => {
+    const r = svg.getBoundingClientRect(); const sec = Math.round((ev.clientX - r.left - m.l) / (W - m.l - m.r) * tmax);
+    const i = Math.max(0, Math.min(D.t.length - 1, sec));
+    cur.setAttribute('x1', x(D.t[i])); cur.setAttribute('x2', x(D.t[i])); cur.setAttribute('stroke-opacity', .3);
+    const seg = D.segs.find((s, j) => D.t[i] >= D.b[j] && D.t[i] < D.b[j + 1]) || D.segs[6];
+    showTip(ev, `<b>${D.t[i]} sn · Koku ${seg.n}</b><br>` + KEYS.filter(K => K.on).map(K => `${K.n}: ${D.s[K.k][i]}`).join('<br>'));
+  });
+  hit.addEventListener('mouseleave', () => { hideTip(); cur.setAttribute('stroke-opacity', 0); });
+}
+const lg = document.getElementById('legend');
+KEYS.forEach(K => {
+  const lab = document.createElement('label');
+  lab.innerHTML = `<input type="checkbox" ${K.on ? 'checked' : ''}><span class="sw" style="background:${K.c}"></span>${K.n}`;
+  lab.querySelector('input').onchange = e => { K.on = e.target.checked; drawLine(); };
+  lg.appendChild(lab);
+});
+
+// Bar chart
+function drawBars() {
+  const box = document.getElementById('bars'); box.innerHTML = '';
+  const W = box.clientWidth || 900, H = 280, m = {l:36, r:12, t:16, b:40};
+  const svg = el('svg', {width: W, height: H, viewBox: `0 0 ${W} ${H}`}, box);
+  const y = v => m.t + (H - m.t - m.b) * (1 - v / 70);
+  [0, 20, 40, 60].forEach(v => {
+    el('line', {x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: '#000', 'stroke-opacity': .06}, svg);
+    const t = el('text', {x: m.l - 6, y: y(v) + 4, 'text-anchor': 'end', 'font-size': 11, fill: 'var(--muted)'}, svg); t.textContent = v;
+  });
+  const gw = (W - m.l - m.r) / 7, bw = Math.min(28, gw / 3.2);
+  D.segs.forEach((s, i) => {
+    const cx = m.l + gw * i + gw / 2;
+    [['att', 'var(--att)', -1, 'Dikkat'], ['med', 'var(--med)', 1, 'Meditasyon']].forEach(([key, col, dir, nm]) => {
+      const bx = cx + (dir < 0 ? -bw - 2 : 2);
+      const r = el('rect', {x: bx, y: y(s[key]), width: bw, height: y(0) - y(s[key]), fill: col, rx: 3}, svg);
+      const t = el('text', {x: bx + bw / 2, y: y(s[key]) - 5, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--ink)'}, svg); t.textContent = Math.round(s[key]);
+      r.addEventListener('mousemove', ev => showTip(ev, `<b>Koku ${s.n}</b><br>${nm}: ${s[key]}`)); r.addEventListener('mouseleave', hideTip);
+    });
+    const t = el('text', {x: cx, y: H - 20, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 600}, svg); t.textContent = 'Koku ' + s.n;
+    const t2 = el('text', {x: cx, y: H - 6, 'text-anchor': 'middle', 'font-size': 10.5, fill: 'var(--muted)'}, svg); t2.textContent = `${s.start}–${s.end} sn`;
+  });
+}
+
+// Table
+const tags = {1: ['hi', 'En yüksek ort. dikkat'], 2: ['lo', 'Gergin'], 3: ['calm', 'En rahat an'], 4: ['calm', 'En rahatlatıcı'], 5: ['lo', 'En ilgisiz'], 6: ['hi', 'En güçlü odak zirvesi'], 7: ['', 'Ortalama']};
+let rows = `<tr><th>Koku</th><th>Zaman</th><th>Dikkat</th><th>Meditasyon</th><th>Sakinlik / Uyarılmışlık</th><th>Zirveler</th><th>Yorum</th></tr>`;
+D.segs.forEach(s => {
+  rows += `<tr><td><b>${s.n}</b></td><td class="num">${s.start}–${s.end} sn</td>
+  <td class="num"><span class="bar" style="width:${s.att}px;background:var(--att)"></span>${s.att}</td>
+  <td class="num"><span class="bar" style="width:${s.med}px;background:var(--med)"></span>${s.med}</td>
+  <td class="num">${s.calm} / ${s.aro}</td>
+  <td class="num">Dikkat ${s.attmax} (${s.attmax_t}. sn)<br>Meditasyon ${s.medmax} (${s.medmax_t}. sn)</td>
+  <td><span class="tag ${tags[s.n][0]}">${tags[s.n][1]}</span></td></tr>`;
+});
+document.getElementById('tbl').innerHTML = rows;
+
+drawLine(); drawBars();
+window.addEventListener('resize', () => { drawLine(); drawBars(); });
+</script>
+</body>
+</html>
