@@ -20,9 +20,9 @@ Tek mekânsal kural: **rahatladıkça açılır, gerildikçe kapanır.**
 | Dikkat ≥ 60 | eşik (9 an) | Dönen kırmızı tel kafes kristal; boyut = değer |
 | Zaman | 3 sn = 1 m | 95 m tünel; ileri yürümek = kayıtta ilerlemek |
 
-Bütün sayılar `js/eeg-data.js` → `MAPPING` içinde tek yerde. Beyaz kesit çizgisi kaydı gerçek zamanlı olarak baştan oynatır. Bir yerde 1,2 sn durunca o anın kartı belirir (saniye, koku, meditasyon, dikkat).
+Bütün sayılar `eeg-data.js` → `MAPPING` içinde tek yerde. Beyaz kesit çizgisi kaydı gerçek zamanlı olarak baştan oynatır. Bir yerde 1,2 sn durunca o anın kartı belirir (saniye, koku, meditasyon, dikkat).
 
-**Veri ve gizlilik:** Sitede ham saniyelik kayıt **yok**. `assets/data/eeg_processed.csv` yalnızca 3 saniyelik pencere ortalamalarını (geçerli örnekler) ve takma adı (Student_A) içerir. Kokuların kimliği henüz belgelenmedi; liste gelince `js/eeg-data.js` → `SCENT_NAMES` doldurulur.
+**Veri ve gizlilik:** Sitede ham saniyelik kayıt **yok**. `eeg_processed.csv` yalnızca 3 saniyelik pencere ortalamalarını (geçerli örnekler) ve takma adı (Student_A) içerir. Kokuların kimliği henüz belgelenmedi; liste gelince `eeg-data.js` → `SCENT_NAMES` doldurulur.
 
 EEG zihin okumaz: dikkat ve meditasyon, tüketici EEG cihazının kendi algoritmasıyla ürettiği tahminlerdir. Proje bir duyguyu göstermiyor, ölçülmüş bir sinyalin mekâna çevrilmesini gösteriyor.
 
@@ -106,7 +106,7 @@ Hareket hızları da gerçek metre cinsinden: insan görünümünde 1,4 m/sn (no
 
 `local-floor` referans uzayı yoksa `local` uzayına geçiliyor ve aradaki fark, rig 1,60 m yukarı alınarak telafi ediliyor.
 
-İlgili kod: `js/scale.js`, `js/scene.js` (`setMode`), `js/main.js`.
+İlgili kod: `scale.js`, `scene.js` (`setMode`), `main.js`.
 
 ---
 
@@ -127,33 +127,19 @@ Kullanıcı tünelin girişinde (0, 0, +4 m) başlayıp -Z yönüne bakıyor; t�
 
 ## Kendi verine uyarlamak
 
-- `assets/data/eeg_processed.csv`: işlenmiş veri (sütunlar: `t_start, attention, meditation, valid_fraction`; `#` ile başlayan satırlar açıklama).
-- `js/eeg-data.js`: `LAPS` kronometre tur süreleri, `SCENT_NAMES` koku isimleri (zemindeki yazılarda görünür), `MAPPING` eşleme sayıları.
+- `eeg_processed.csv`: işlenmiş veri (sütunlar: `t_start, attention, meditation, valid_fraction`; `#` ile başlayan satırlar açıklama).
+- `eeg-data.js`: `LAPS` kronometre tur süreleri, `SCENT_NAMES` koku isimleri (zemindeki yazılarda görünür), `MAPPING` eşleme sayıları.
 
 ---
 
 ## Dosya yapısı
 
+Bütün dosyalar tek klasörde (GitHub web arayüzünden kolay yükleme için):
+
 ```
-├── index.html          arayüz, import map (sabit sürümlü CDN)
-├── css/style.css
-├── js/
-│   ├── main.js          kurulum + tek render döngüsü (setAnimationLoop)
-│   ├── xr-manager.js    immersive-vr oturumu, referans uzayı fallback, hand-tracking kontrolü
-│   ├── hand-tracking.js Quest 3 WebXR joint pozları → ortak format, el çizimi
-│   ├── desktop-hands.js webcam + MediaPipe Hand Landmarker → ortak format, önizleme
-│   ├── gestures.js      ORTAK jest motoru (normalize, hysteresis, öncelik)
-│   ├── locomotion.js    yürüme/dönme matematiği (deltaTime)
-│   ├── scale.js         1:70 ölçek sistemi
-│   ├── scene.js         nokta bulutu tünel (1:70 maket) + .glb yükleyici
-│   ├── eeg-data.js      işlenmiş veri okuma + veri → mekân eşleme kuralları
-│   └── hud.js           debug paneli + VR durum göstergesi
-├── assets/
-│   ├── data/eeg_processed.csv
-│   └── models/
-├── tests/               node --test ile çalışan otomatik testler
-├── report.html          veri analizi raporu
-└── package.json         yalnızca testler için (build yok)
+index.html · style.css · main.js · scene.js · eeg-data.js · hud.js · scale.js
+locomotion.js · gestures.js · hand-tracking.js · desktop-hands.js · xr-manager.js
+eeg_processed.csv · report.html · *.test.mjs · package.json · README.md · .nojekyll
 ```
 
 Kütüphaneler: three.js `0.170.0`, @mediapipe/tasks-vision `0.10.14` (jsDelivr CDN üzerinden, sabit sürüm).
@@ -171,7 +157,7 @@ Her iki takip sistemi (WebXR joint'leri ve MediaPipe `worldLandmarks`) eli aynı
 ## Testler
 
 ```
-node --test tests/*.test.mjs     # veya: npm test
+node --test *.test.mjs     # veya: npm test
 ```
 
 27 test: jest sınıflandırma, hysteresis, belirsizlik, el kaybı, iki el, MediaPipe adaptörü, yürüme yönü, frame-rate bağımsızlığı, baş etrafında dönme, 1:70 hesapları, işlenmiş verinin okunması, eşik kuralları, tünel kesiti ve rahat anlarda yavaşlama.
