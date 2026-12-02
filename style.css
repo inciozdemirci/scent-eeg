@@ -119,3 +119,11 @@ dialog p { margin: 0 0 6px; color: var(--muted); }
 .gestures .g.dim, .cam-legend .dim { color: var(--muted); }
 .cam-legend { list-style: none; margin: 6px 2px 2px; padding: 0; width: 220px; font-size: 11px; line-height: 1.45; color: #dfe7ea; }
 .cam-legend b { color: var(--yellow); margin-right: 4px; }
+
+/* body + left hand */
+.howto-sub { margin: 8px 0 4px; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: #dfe7ea; }
+.howto .gestures li { grid-template-columns: 132px 1fr; }
+.bar { display: block; height: 6px; background: #252a31; border-radius: 3px; margin-top: 8px; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--cyan); transition: width .1s; }
+.values input[type=range] { width: 100%; accent-color: var(--cyan); margin: 6px 0 0; }
+.values b.inline { display: inline; font-size: 11px; margin-left: 4px; color: var(--ink); }

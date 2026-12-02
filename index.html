@@ -61,10 +61,10 @@
           <canvas id="cam-overlay"></canvas>
         </div>
         <ul class="cam-legend">
-          <li><b>👌 Thumb + index</b> walk forward</li>
-          <li><b>Thumb + pinky</b> turn right</li>
-          <li><b>Thumb + ring</b> turn left</li>
-          <li class="dim">Open hand = stop · palm to the camera</li>
+          <li class="dim">Right half of the picture = walking hand · left half = shaping hand</li>
+          <li><b>Right hand</b> thumb + index: walk · pinky / ring: turn</li>
+          <li><b>Left hand</b> wave it toward yourself: waft the scent</li>
+          <li class="dim">Wave a few times: recalls this scent's recording · palms to the camera</li>
         </ul>
       </div>
     </section>
@@ -72,14 +72,22 @@
     <!-- SAĞ: veri paneli -->
     <aside class="panel">
       <section class="howto">
-        <h3>HOW TO MOVE · HAND GESTURES</h3>
+        <h3>HOW TO MOVE · HANDS AND BODY</h3>
+        <p class="howto-sub">Right hand · walk</p>
         <ol class="gestures">
-          <li><span class="g">Thumb + index</span><span>hold the pinch to walk forward, where you look</span></li>
-          <li><span class="g">Thumb + pinky</span><span>turn right</span></li>
-          <li><span class="g">Thumb + ring</span><span>turn left</span></li>
-          <li><span class="g dim">Open hand</span><span>stop</span></li>
+          <li><span class="g">Thumb + index</span><span>hold to walk forward, where you look</span></li>
+          <li><span class="g">Thumb + pinky / ring</span><span>turn right / left</span></li>
+          <li><span class="g">Thumb + middle</span><span>VR: play or pause the recording, it carries you without walking</span></li>
         </ol>
-        <p class="small">Fingertips must touch. Either hand works. <b>Quest 3:</b> Enter VR, put the controllers down and raise your hands. <b>Desktop:</b> Start Camera, keep your palm toward the webcam, stay in EYE view (or use W/A/D keys). Calm moments slow you down; red crystals mark attention peaks.</p>
+        <p class="howto-sub">Left hand · waft the scent</p>
+        <ol class="gestures">
+          <li><span class="g">Wave toward your face</span><span>a few strokes, like smelling in a lab. VR cannot carry the scent, so the recording comes back instead: a cloud of dots replays what my brain did during this scent, five times faster: more and redder dots = attention, wider = calm (desktop: S)</span></li>
+        </ol>
+        <p class="howto-sub">Body</p>
+        <ol class="gestures">
+          <li><span class="g">Crouch</span><span>heavy base-note molecules come forward (desktop: hold C)</span></li>
+        </ol>
+        <p class="small">Fingertips must touch. <b>Quest 3:</b> Enter VR, put the controllers down and raise your hands. <b>Desktop:</b> Start Camera and keep your palms toward the webcam, or use W/A/D, C and S.</p>
       </section>
       <section>
         <h3>TIME · RECORDING</h3>
@@ -114,6 +122,21 @@
           <div><span>Roof</span><b id="v-roof">—</b></div>
           <div class="wide"><span>State</span><b id="v-state">—</b><i class="meter"><i id="v-meter"></i></i></div>
         </div>
+      </section>
+
+      <section>
+        <h3>SCENT LAYER · WAFT AND CROUCH</h3>
+        <div class="values">
+          <div class="wide"><span>You are in</span><b id="v-layer">—</b></div>
+          <div class="wide"><span>This scent now</span><b id="v-phase">—</b></div>
+          <div class="wide"><span>Recorded during this scent (start → end)</span><b id="v-recorded">—</b></div>
+          <div><span>Waft</span><i class="bar"><i id="m-waft"></i></i></div>
+          <div><span>Crouch</span><i class="bar"><i id="m-crouch"></i></i></div>
+        </div>
+        <div class="row">
+          <button id="btn-waft">Waft (S)</button>
+        </div>
+        <p class="small">Scent clouds follow volatility, a concept from the scent research, not a measurement: light top notes rise first and fade, middle notes hover, heavy base notes arrive late and stay. Each cloud dims as the nose adapts.</p>
       </section>
 
       <section>

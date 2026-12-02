@@ -8,11 +8,20 @@
 //   meditasyon ≥ 60             → yükselen beyaz ışık parçacıkları + yürüme yavaşlar
 //   zaman                       → tünel boyunca mesafe (3 sn = 1 m)
 //
+// Koku katmanı (kavramsal, ölçülmüş değil — ayrıntı: body.js → volatilityAt):
+//   her koku bölümünde molekül bulutu: baş notalar (küçük, hızlı yükselir), orta notalar (asılı),
+//   baz notalar (ağır, zemine çöker). Bölüm ilerledikçe burun alışır → bulut söner.
+//   eğilmek → baz notalar öne çıkar · sol elle yelpazelemek → yakındaki moleküller yüze akar
+//   ve o kokunun EEG kaydı "geri çağrılır": etrafında bir nokta bulutu kaydı 5 kat hızlı yeniden oynar
+//   (dikkat = nokta sayısı ve kızıllık, meditasyon = bulutun yayılması, sakin an = beyaz, yükselen noktalar). VR koku veremez;
+//   kokuyu değil, kokuya verilen kaydedilmiş tepkiyi gösterir.
+//
 // Tüm geometri gerçek metre ile hesaplanır, sonra MAKET birimine (÷70) çevrilip modelRoot'a konur.
 // worldRoot.scale (scale.js) maketi insan gözü ya da masa üstü görünüme taşır.
 
 import * as THREE from 'three';
 import { SCALE_DENOMINATOR, ViewMode, worldScaleFor } from './scale.js';
+import { volatilityAt } from './body.js';
 import {
   parseProcessedCsv, buildMapping, sampleAt, segmentize, segmentIndexAt, lapBounds,
   halfWidthFor, archHeightFor, roofGapFor, calmStrengthAt, speedFactorAt, MAPPING, LAPS, SCENT_NAMES,
@@ -27,8 +36,8 @@ const BG = 0x050505;
 
 // Nokta boyutları (sizeAttenuation açık; nesne ölçeği etkilemez, bu yüzden görünüme göre ayarlanır)
 const SIZE = {
-  [ViewMode.HUMAN]: { cloud: 0.03, dust: 0.06, sun: 0.07, crystal: 0.025, rise: 0.05 },
-  [ViewMode.MAQUETTE]: { cloud: 0.0022, dust: 0.003, sun: 0.004, crystal: 0.002, rise: 0.003 },
+  [ViewMode.HUMAN]: { cloud: 0.03, dust: 0.06, sun: 0.07, crystal: 0.025, rise: 0.05, mol: [0.04, 0.06, 0.09] },
+  [ViewMode.MAQUETTE]: { cloud: 0.0022, dust: 0.003, sun: 0.004, crystal: 0.002, rise: 0.003, mol: [0.0025, 0.0035, 0.005] },
 };
 
 function makeLabel(lines, widthM, heightM, { align = 'left' } = {}) {
@@ -189,6 +198,83 @@ export async function buildWorld(scene, { csvUrl = './eeg_processed.csv' } = {})
   sunPts.frustumCulled = false;
   demoRoot.add(sunPts);
 
+  // --- koku katmanı: molekül bulutları (baş / orta / baz nota) ---
+  const segBounds = lapBounds(LAPS);
+  const MOL_PER = 500;
+  const MOL_COLORS = [[0.75, 0.95, 1.0], [1.0, 0.8, 0.45], [0.85, 0.33, 0.22]];
+  const molClasses = MOL_COLORS.map((rgb, cls) => {
+    const n = segs.length * MOL_PER;
+    const arr = new Float32Array(n * 3);
+    const colA = new Float32Array(n * 3);
+    const home = new Float32Array(n * 2);
+    const ph = new Float32Array(n);
+    const sp = new Float32Array(n);
+    const hn = new Float32Array(n);
+    const segOf = new Uint8Array(n);
+    segs.forEach((sg, si) => {
+      const z0 = zOfFi(segBounds[si] / WIN), z1 = zOfFi((segBounds[si + 1] ?? duration) / WIN);
+      for (let k = 0; k < MOL_PER; k++) {
+        const i = si * MOL_PER + k;
+        const z = z0 + Math.random() * (z1 - z0);
+        const w = halfWidthFor(openAt(z));
+        home[i * 2] = (Math.random() * 2 - 1) * Math.max(0.4, w * 0.85);
+        home[i * 2 + 1] = z;
+        ph[i] = Math.random() * Math.PI * 2;
+        sp[i] = cls === 0 ? 0.35 + Math.random() * 0.6 : cls === 1 ? 0.2 + Math.random() * 0.3 : 0.05 + Math.random() * 0.08;
+        hn[i] = Math.random();
+        segOf[i] = si;
+      }
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(colA, 3));
+    const mat = new THREE.PointsMaterial({
+      size: SIZE.human.mol[cls], vertexColors: true, transparent: true, depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const pts = new THREE.Points(geo, mat);
+    pts.frustumCulled = false;
+    demoRoot.add(pts);
+    return { cls, rgb, n, arr, colA, home, ph, sp, hn, segOf, geo, mat };
+  });
+  const segRange = segs.map((sg, si) => [segBounds[si], segBounds[si + 1] ?? duration]);
+
+  // --- geri çağırma (recall): yelpazeleyince o kokunun kaydı etrafında yeniden oynar ---
+  const echoN = 3200;
+  const echoPos = new Float32Array(echoN * 3);
+  const echoCol = new Float32Array(echoN * 3);
+  const echoDir = new Float32Array(echoN * 3); // birim yön (yukarı ağırlıklı)
+  const echoR = new Float32Array(echoN);       // 0.25–1 arası uzaklık oranı
+  const echoS = new Float32Array(echoN);       // görünme sırası: dikkat arttıkça daha fazla nokta yanar
+  const echoPh = new Float32Array(echoN);
+  for (let i = 0; i < echoN; i++) {
+    let x; let y; let z; let l;
+    do { x = Math.random() * 2 - 1; y = Math.random() * 2 - 1; z = Math.random() * 2 - 1; l = Math.hypot(x, y, z); } while (l > 1 || l < 0.05);
+    echoDir[i * 3] = x / l; echoDir[i * 3 + 1] = (y / l) * 0.7 + 0.15; echoDir[i * 3 + 2] = z / l;
+    echoR[i] = 0.45 + 0.55 * Math.cbrt(Math.random());
+    echoS[i] = Math.random();
+    echoPh[i] = Math.random() * Math.PI * 2;
+  }
+  const echoGeo = new THREE.BufferGeometry();
+  echoGeo.setAttribute('position', new THREE.BufferAttribute(echoPos, 3));
+  echoGeo.setAttribute('color', new THREE.BufferAttribute(echoCol, 3));
+  const echoMat = new THREE.PointsMaterial({
+    size: SIZE.human.rise, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  const echo = new THREE.Points(echoGeo, echoMat);
+  echo.frustumCulled = false;
+  echo.visible = false;
+  demoRoot.add(echo);
+  const RECALL_SPEED = 5; // kayıt 5 kat hızlı yeniden oynar (~40 sn → ~8 sn)
+  let recall = null;      // { seg, t, alpha, done }
+
+  // beden ve sol el durumu (main.js'ten)
+  let body = { crouch: 0 };
+  let waftLevel = 0;    // 0…1 sol elle yelpazeleme
+  let T = 0;            // molekül saati
+  const nose = new THREE.Vector3();
+  let scentInfo = { seg: -1, f: 0, top: 0, middle: 0, base: 0, adapt: 1, layer: 'top' };
+
   // --- dikkat zirveleri: kırmızı kristaller ---
   const crystals = [];
   const crystalLineMat = new THREE.LineBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.9 });
@@ -268,13 +354,15 @@ export async function buildWorld(scene, { csvUrl = './eeg_processed.csv' } = {})
     { text: 'Student_A · 4 min 44 s · 7 scents', size: 30, color: 'rgba(200,196,188,0.85)' },
     { text: 'The tunnel opens as I relax and closes as I tense.', size: 34 },
     { text: 'Red crystal: attention peak · Rising light: calm moment', size: 30 },
-    { text: 'Stand still to see the values of that moment.', size: 30, color: 'rgba(200,196,188,0.85)' },
-  ], 3.2, 1.25);
+    { text: 'Scent clouds: light top notes rise, heavy base notes sink.', size: 30 },
+    { text: 'Right hand walks · Left hand wafts the scent to your face', size: 28, color: 'rgba(200,196,188,0.85)' },
+    { text: 'Crouch for the heavy base notes', size: 28, color: 'rgba(200,196,188,0.85)' },
+  ], 3.2, 1.45);
   intro.position.set(R(-1.9), R(1.75), R(2.6));
   intro.rotation.y = 0.55;
   demoRoot.add(intro);
 
-  const bounds = lapBounds(LAPS);
+  const bounds = segBounds;
   for (const s of segs) {
     const lab = makeLabel([
       { text: s.name.toUpperCase(), size: 64, bold: true },
@@ -293,6 +381,13 @@ export async function buildWorld(scene, { csvUrl = './eeg_processed.csv' } = {})
 
   // --- görünüm ---
   let mode = ViewMode.HUMAN;
+  function applySizes() {
+    const sz = SIZE[mode];
+    cloudMat.size = sz.cloud; crystalPtsMat.size = sz.crystal;
+    for (const r of rise) r.p.material.size = sz.rise;
+    for (const m of molClasses) m.mat.size = sz.mol[m.cls] * (m.cls === 2 ? 1 + 0.6 * body.crouch : 1);
+    echoMat.size = sz.rise * 1.1;
+  }
   function setMode(next) {
     mode = next;
     const s = worldScaleFor(mode);
@@ -301,6 +396,7 @@ export async function buildWorld(scene, { csvUrl = './eeg_processed.csv' } = {})
     cloudMat.size = sz.cloud; dustMat.size = sz.dust; sunMat.size = sz.sun;
     crystalPtsMat.size = sz.crystal;
     for (const r of rise) r.p.material.size = sz.rise;
+    applySizes();
     if (mode === ViewMode.HUMAN) {
       worldRoot.position.set(0, 0, 0);
       worldRoot.rotation.set(0, 0, 0);
@@ -381,6 +477,8 @@ export async function buildWorld(scene, { csvUrl = './eeg_processed.csv' } = {})
     }
     const m = viewerWorldPos ? momentAt(viewerWorldPos) : null;
     const viewerFi = m && !m.entrance ? m.fi : -10;
+    updateScent(dt, viewerWorldPos);
+    updateRecall(dt, viewerWorldPos);
     for (const r of rise) {
       const d = Math.abs(viewerFi - r.i);
       r.p.material.opacity = 0.18 + 0.75 * Math.exp(-(d * d) / 8);
@@ -392,6 +490,132 @@ export async function buildWorld(scene, { csvUrl = './eeg_processed.csv' } = {})
       }
       r.p.geometry.attributes.position.needsUpdate = true;
     }
+  }
+
+  /** Beden: { crouch } (main.js her karede verir). */
+  function setBody(v) { body = v; }
+  /** Yelpazeleme: düzey 0…1; yakındaki moleküller yüze (burun noktasına) akar. head/look dünya uzayında. */
+  function setWaft(level, headWorld, look) {
+    waftLevel = level;
+    if (level <= 0 || !headWorld) return;
+    nose.set(headWorld.x + look.x * 0.15, headWorld.y - 0.05, headWorld.z + look.z * 0.15);
+    modelRoot.worldToLocal(nose);
+    nose.multiplyScalar(SCALE_DENOMINATOR); // gerçek metre
+  }
+  const _v = new THREE.Vector3();
+  function updateScent(dt, viewerWorldPos) {
+    const e = 0;
+    const crouch = body.crouch || 0;
+    T += dt;
+    let vz = 0;
+    if (viewerWorldPos) { _v.copy(viewerWorldPos); modelRoot.worldToLocal(_v); vz = _v.z * SCALE_DENOMINATOR; }
+    const sniffAmt = Math.min(0.9, waftLevel * 0.95);
+    // her bölümün uçuculuk durumu (oynatılan zamana göre)
+    const states = segRange.map(([s0, s1]) => volatilityAt((playT - s0) / Math.max(1, s1 - s0)));
+    const cur = segmentIndexAt(playT);
+    const layerMul = [1 - 0.65 * crouch, 1 - 0.2 * crouch, 1 + 1.4 * crouch];
+    for (const M of molClasses) {
+      const { arr, colA, home, ph, sp, hn, segOf, rgb, cls, n } = M;
+      const key = cls === 0 ? 'top' : cls === 1 ? 'middle' : 'base';
+      for (let i = 0; i < n; i++) {
+        const si = segOf[i];
+        const hx = home[i * 2], hz = home[i * 2 + 1];
+        if (Math.abs(hz - vz) > 45) { colA[i * 3] = colA[i * 3 + 1] = colA[i * 3 + 2] = 0; continue; }
+        const st = states[si];
+        const b = Math.min(1.6, st[key] * st.adapt * layerMul[cls]);
+        let x; let y; let z;
+        const p = ph[i];
+        if (cls === 0) {
+          y = (hn[i] * 5 + sp[i] * T) % 5;
+          x = hx + Math.sin(T * 0.9 + p) * 0.25 * (1 + 2 * e);
+          z = hz + Math.cos(T * 0.7 + p) * 0.25 * (1 + 2 * e);
+        } else if (cls === 1) {
+          y = 0.9 + 1.2 * hn[i] + 0.35 * Math.sin(T * 0.5 + p);
+          x = hx + Math.sin(T * 0.35 + p) * 0.6 * (1 + 2 * e);
+          z = hz + Math.cos(T * 0.3 + p) * 0.6 * (1 + 2 * e);
+        } else {
+          const cyc = (hn[i] + (sp[i] * T) / 1.6) % 1;
+          y = Math.max(0.04, 1.5 * (1 - cyc * 1.45));
+          x = hx + Math.sin(p + T * 0.1) * 0.08;
+          z = hz + Math.cos(p + T * 0.1) * 0.08;
+        }
+        if (e > 0.02) {
+          x += e * 0.6 * Math.sin(T * 3.1 + p * 5);
+          y += e * 0.4 * Math.sin(T * 2.3 + p * 3);
+        }
+        if (sniffAmt > 0) {
+          const dx = nose.x - x, dy = nose.y - y, dz = nose.z - z;
+          const k = sniffAmt * Math.exp(-(dx * dx + dy * dy + dz * dz) / 6);
+          x += dx * k; y += dy * k; z += dz * k;
+        }
+        arr[i * 3] = R(x); arr[i * 3 + 1] = R(y); arr[i * 3 + 2] = R(z);
+        colA[i * 3] = rgb[0] * b; colA[i * 3 + 1] = rgb[1] * b; colA[i * 3 + 2] = rgb[2] * b;
+      }
+      M.geo.attributes.position.needsUpdate = true;
+      M.geo.attributes.color.needsUpdate = true;
+    }
+    applySizes();
+    const st = cur >= 0 ? states[cur] : { top: 0, middle: 0, base: 0, adapt: 1 };
+    const f = cur >= 0 ? (playT - segRange[cur][0]) / Math.max(1, segRange[cur][1] - segRange[cur][0]) : 0;
+    scentInfo = {
+      seg: cur, f, top: st.top, middle: st.middle, base: st.base, adapt: st.adapt,
+      layer: crouch > 0.5 ? 'base' : crouch > 0.2 ? 'middle' : 'top',
+      wafting: sniffAmt > 0.05,
+    };
+  }
+  const scentState = () => scentInfo;
+
+  /** Bulunulan kokunun kaydını geri çağır (yeniden oynat). */
+  function startRecall(segIndex) {
+    if (segIndex < 0 || segIndex >= segRange.length) return false;
+    if (recall && !recall.done && recall.seg === segIndex) return false;
+    recall = { seg: segIndex, t: segRange[segIndex][0], alpha: recall ? recall.alpha : 0, done: false };
+    return true;
+  }
+  function updateRecall(dt, viewerWorldPos) {
+    if (!recall) { echo.visible = false; return; }
+    const [t0, t1] = segRange[recall.seg];
+    if (!recall.done) {
+      recall.t += dt * RECALL_SPEED;
+      if (recall.t >= t1) { recall.t = t1; recall.done = true; }
+    }
+    const target = recall.done ? 0 : 1;
+    recall.alpha += (target - recall.alpha) * (1 - Math.exp(-dt * (recall.done ? 1.2 : 4)));
+    if (recall.done && recall.alpha < 0.02) { recall = null; echo.visible = false; return; }
+    echo.visible = true;
+    const fi = recall.t / WIN;
+    const o = sampleAt(map.O, fi);
+    const en = sampleAt(map.E, fi);
+    const calm = calmStrengthAt(fi, map);
+    // gerçek metre cinsinden baş konumu (bulutun merkezi)
+    let cx = 0, cy = 1.4, cz = 0;
+    if (viewerWorldPos) { _v.copy(viewerWorldPos); modelRoot.worldToLocal(_v); cx = _v.x * SCALE_DENOMINATOR; cy = Math.max(0.6, _v.y * SCALE_DENOMINATOR - 0.1); cz = _v.z * SCALE_DENOMINATOR; }
+    const spread = 1.0 + 4.5 * o;               // meditasyon → yayılma (m)
+    const lit = 0.12 + 0.88 * Math.pow(en, 1.2); // dikkat → yanan nokta oranı
+    const red = Math.pow(Math.max(0, en - 0.45) / 0.55, 1.2);
+    const tsec = recall.t;
+    for (let i = 0; i < echoN; i++) {
+      const on = echoS[i] < lit ? 1 : Math.max(0, 1 - (echoS[i] - lit) * 12); // yumuşak eşik
+      const b = recall.alpha * on * (0.55 + 0.45 * Math.sin(tsec * 2 + echoPh[i]) ** 2) * (0.8 + 0.5 * calm);
+      const r = echoR[i] * spread;
+      const rise = calm * ((tsec * 0.6 + echoPh[i]) % 2.5); // sakin anda yukarı süzülür
+      echoPos[i * 3] = R(cx + echoDir[i * 3] * r);
+      echoPos[i * 3 + 1] = R(Math.max(0.05, cy + echoDir[i * 3 + 1] * r + rise));
+      echoPos[i * 3 + 2] = R(cz + echoDir[i * 3 + 2] * r);
+      const wr = calm; // sakin an: beyaza çek
+      echoCol[i * 3] = b * ((0.65 + 0.35 * red) * (1 - wr) + wr);
+      echoCol[i * 3 + 1] = b * ((0.9 - 0.65 * red) * (1 - wr) + wr);
+      echoCol[i * 3 + 2] = b * ((1.0 - 0.75 * red) * (1 - wr) + wr);
+    }
+    echoGeo.attributes.position.needsUpdate = true;
+    echoGeo.attributes.color.needsUpdate = true;
+  }
+  /** Geri çağırma durumu: { active, seg, t, t0, t1, meditation, attention } ya da null */
+  function recallState() {
+    if (!recall || recall.done) return null;
+    const i = Math.min(N - 1, Math.floor(recall.t / WIN));
+    const [t0, t1] = segRange[recall.seg];
+    return { active: true, seg: recall.seg, t: recall.t, t0, t1, meditation: map.M[i], attention: map.A[i], progress: (recall.t - t0) / Math.max(1, t1 - t0) };
   }
 
   function playback() {
@@ -437,6 +661,7 @@ export async function buildWorld(scene, { csvUrl = './eeg_processed.csv' } = {})
   return {
     worldRoot, modelRoot, demoRoot, segs, map, dataError, duration, moments, bounds,
     setMode, spawn, roomAt, momentAt, speedFactorAt: speedFactorAtPos, update, playback, loadModel,
+    setBody, setWaft, scentState, startRecall, recallState,
     worldPointAtTime, metersToWorld,
     get mode() { return mode; },
   };

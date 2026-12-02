@@ -151,12 +151,17 @@ export class HandGestureTracker {
 
 /** İki eli birleştirip tek bir hareket komutu üretir. */
 export class GestureEngine {
+  /** @param opts.walkHand 'any' (varsayılan): iki el de yürütür · 'right': yalnızca sağ el yürütür, sol el serbest kalır (şekillendirme). */
   constructor(opts = {}) {
-    this.trackers = { left: new HandGestureTracker(opts), right: new HandGestureTracker(opts) };
+    const { walkHand = 'any', ...rest } = opts;
+    this.walkHand = walkHand;
+    this.trackers = { left: new HandGestureTracker(rest), right: new HandGestureTracker(rest) };
   }
 
   setOptions(opts) {
-    for (const t of Object.values(this.trackers)) t.opts = { ...t.opts, ...opts };
+    const { walkHand, ...rest } = opts;
+    if (walkHand) this.walkHand = walkHand;
+    for (const t of Object.values(this.trackers)) t.opts = { ...t.opts, ...rest };
   }
 
   reset() {
@@ -173,14 +178,15 @@ export class GestureEngine {
   update(hands, dt) {
     const L = this.trackers.left.update(hands?.left ?? null, dt);
     const R = this.trackers.right.update(hands?.right ?? null, dt);
-    const gs = [L.gesture, R.gesture];
+    const walkL = this.walkHand === 'right' ? Gesture.NONE : L.gesture;
+    const gs = [walkL, R.gesture];
     const forward = gs.includes(Gesture.FORWARD);
     const wantRight = gs.includes(Gesture.TURN_RIGHT);
     const wantLeft = gs.includes(Gesture.TURN_LEFT);
     // İki el zıt yönlere dönmek isterse dönüş iptal edilir.
     const turn = wantRight && !wantLeft ? 1 : wantLeft && !wantRight ? -1 : 0;
 
-    const activeL = L.gesture !== Gesture.NONE;
+    const activeL = walkL !== Gesture.NONE;
     const activeR = R.gesture !== Gesture.NONE;
     let activeHand = '—';
     if (activeL && activeR) activeHand = 'both';

@@ -133,3 +133,13 @@ test('MediaPipe adaptörü 21 noktayı ortak formata çevirir', () => {
   assert.deepEqual(lm.pinkyTip, [20, 40, 10]);
   assert.equal(landmarksFromMediaPipe(pts.slice(0, 10)), null);
 });
+
+test("walkHand 'right': sol el yürütmez, sağ el yürütür", () => {
+  const e = new GestureEngine({ walkHand: 'right' });
+  const r = run(e, 10, () => ({ left: hand({ pinch: 'index' }) }));
+  assert.equal(r.forward, false);
+  assert.equal(r.left.finger, 'index'); // sol el pinch'i yine okunur (şekillendirme için)
+  const r2 = run(e, 10, () => ({ left: hand({ pinch: 'index' }), right: hand({ pinch: 'index' }) }));
+  assert.equal(r2.forward, true);
+  assert.equal(r2.activeHand, 'right');
+});

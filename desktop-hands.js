@@ -37,6 +37,7 @@ export class DesktopHands {
     this._hands = { left: null, right: null };
     this._drawn = []; // [{side, points}]
     this.delegate = null;
+    this.waftLevel = 0; // main.js yazar; önizlemede çubuk olarak çizilir
   }
 
   async start(onProgress = () => {}) {
@@ -129,11 +130,23 @@ export class DesktopHands {
     for (let i = 0; i < n; i++) {
       // MediaPipe el tarafını aynalanmış görüntüye göre verir; webcam görüntüsü
       // aynalanmadan işlendiği için etiketi tersine çeviriyoruz.
-      const label = res.handednesses?.[i]?.[0]?.categoryName ?? res.handedness?.[i]?.[0]?.categoryName;
-      let side = label === 'Left' ? 'right' : label === 'Right' ? 'left' : (i === 0 ? 'right' : 'left');
+      // Taraf, elin EKRANDAKİ konumuyla belirlenir: kameraya göre sağ yarıdaki el = sağ el (yürür),
+      // sol yarıdaki el = sol el (şekil verir). MediaPipe'ın sağ/sol tahmini webcam'de sık karışıyor;
+      // konum her zaman tutarlı ve kullanıcı için tahmin edilebilir.
+      const mirroredX = 1 - res.landmarks[i][0].x;
+      let side = mirroredX >= 0.5 ? 'right' : 'left';
       if (hands[side]) side = side === 'left' ? 'right' : 'left';
       const world = res.worldLandmarks?.[i];
       hands[side] = landmarksFromMediaPipe(world && world.length ? world : res.landmarks[i]);
+      // Ekrandaki konum (aynalanmış, metreye yakın ölçek): sol elle büyütme/dağıtma ve dans enerjisi için.
+      // worldLandmarks elin kendi merkezine göredir; elin odadaki hareketi ancak görüntü koordinatından okunur.
+      const lmI = res.landmarks[i];
+      if (hands[side] && lmI) {
+        const mx = (lmI[4].x + lmI[8].x) / 2, my = (lmI[4].y + lmI[8].y) / 2;
+        // üçüncü değer: elin görüntüdeki boyu (kameraya yaklaşınca büyür) → ileri-geri sallamayı yakalar
+        const size = Math.hypot(lmI[0].x - lmI[9].x, lmI[0].y - lmI[9].y);
+        hands[side].anchor = [(1 - mx) * 0.6, (1 - my) * 0.45, size * 4];
+      }
       drawn.push({ side, points: res.landmarks[i] });
     }
     this._hands = hands;
@@ -159,6 +172,8 @@ export class DesktopHands {
     if (c.width !== v.videoWidth && v.videoWidth) { c.width = v.videoWidth; c.height = v.videoHeight; }
     const ctx = this.ctx;
     ctx.clearRect(0, 0, c.width, c.height);
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.setLineDash([6, 6]); ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(c.width / 2, 0); ctx.lineTo(c.width / 2, c.height); ctx.stroke(); ctx.setLineDash([]);
     for (const { side, points } of this._drawn) {
       const state = gestureResult?.[side];
       const activeTip = state?.finger ? TIP_INDEX[state.finger] : null;
@@ -177,6 +192,24 @@ export class DesktopHands {
         ctx.arc(points[i].x * c.width, points[i].y * c.height, hot ? 8 : 4, 0, Math.PI * 2);
         ctx.fill();
       }
+      // el etiketi (tuval CSS ile aynalandığı için yazıyı ters çevirerek çiziyoruz)
+      const wx = points[0].x * c.width, wy = points[0].y * c.height;
+      ctx.save();
+      ctx.translate(wx, wy + 28);
+      ctx.scale(-1, 1);
+      ctx.font = 'bold 22px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+      const txt = side === 'right' ? (state?.finger ? 'RIGHT · ' + state.finger.toUpperCase() : 'RIGHT · walk') : (this.waftLevel > 0.12 ? 'LEFT · WAFTING' : 'LEFT · wave to waft');
+      ctx.strokeText(txt, 0, 0);
+      ctx.fillStyle = side === 'left' ? '#6fd6e8' : '#ffc23a';
+      ctx.fillText(txt, 0, 0);
+      if (side === 'left') {
+        // yelpaze düzeyi çubuğu
+        ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(-70, 12, 140, 10);
+        ctx.fillStyle = '#6fd6e8'; ctx.fillRect(-70, 12, 140 * Math.min(1, this.waftLevel || 0), 10);
+      }
+      ctx.restore();
       if (state?.gesture && state.gesture !== Gesture.NONE) {
         if (activeTip !== null) {
           // pinch çizgisi
